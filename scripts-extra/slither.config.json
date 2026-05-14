@@ -1,0 +1,12 @@
+{
+  "filter_paths": "node_modules|test|scripts|typechain-types|artifacts|cache|coverage",
+  "solc_args": "--via-ir --optimize --optimize-runs 200",
+  "detectors_to_run": "abiencoderv2-array,arbitrary-send-erc20,array-by-reference,incorrect-shadows,assert-state-change,boolean-cst,boolean-equal,constant-function-asm,constant-function-state,controlled-array-length,controlled-delegatecall,delegatecall-loop,reentrancy-eth,reentrancy-no-eth,reentrancy-events,incorrect-modifier,reentrancy-unlimited-gas,reentrancy-eth,reentrancy-no-eth,reentrancy-events,reentrancy-unlimited-gas,locked-ether,missing-zero-check,msg-value-loop,reentrancy-eth,reentrancy-no-eth,reentrancy-events,self-delegation,state-variable-immutable,uninitialized-state-variables,uninitialized-storage-variables,uninitialized-local-variables,unused-return",
+  "detectors_to_exclude": "naming-convention,solc-version,timestamp,assembly,low-level-calls,external-function,void-cst",
+  "exclude_dependencies": true,
+  "exclude_informational": false,
+  "exclude_low": false,
+  "exclude_medium": false,
+  "exclude_high": false,
+  "json": "slither-report.json"
+}

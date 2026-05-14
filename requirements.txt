@@ -1,0 +1,272 @@
+# ================================================================
+# Pueblos Unidos 2 - System Requirements & External Dependencies
+# ================================================================
+# This file lists EVERYTHING you need OUTSIDE of npm/node_modules
+# to run, deploy, and use the complete system.
+# ================================================================
+
+# ----------------------------------------------------------------
+# PART 1: SOFTWARE RUNTIMES
+# ----------------------------------------------------------------
+
+# Node.js (Required for Hardhat and deployment scripts)
+# Version: v18.x or v20.x (LTS recommended)
+# Download: https://nodejs.org/
+# Verify: node --version
+NODE_JS_VERSION >= 18.0.0
+
+# npm (Included with Node.js)
+# Version: 9.x or higher
+# Verify: npm --version
+NPM_VERSION >= 9.0.0
+
+# Python 3.x (Required for some testing utilities and local servers)
+# Version: 3.9 or higher
+# Download: https://www.python.org/
+# Verify: python3 --version
+PYTHON_VERSION >= 3.9.0
+
+# ----------------------------------------------------------------
+# PART 2: WEB3 WALLET (For Interface Users)
+# ----------------------------------------------------------------
+
+# MetaMask (Required for wallet connection)
+# Download: https://metamask.io/
+# Also works with: Coinbase Wallet, Trust Wallet, WalletConnect
+WALLET = "MetaMask or any Web3-compatible wallet"
+
+# ----------------------------------------------------------------
+# PART 3: BLOCKCHAIN RPC PROVIDERS (Choose ONE)
+# ----------------------------------------------------------------
+
+# Alchemy (Recommended)
+# Sign up: https://alchemy.com/
+# Free tier: 300M compute units per month
+PROVIDER_ALCHEMY = "https://alchemy.com/?a=pueblos-unidos"
+
+# Infura (Alternative)
+# Sign up: https://infura.io/
+PROVIDER_INFURA = "https://infura.io/"
+
+# QuickNode (Premium alternative)
+PROVIDER_QUICKNODE = "https://quicknode.com/"
+
+# Public RPC (Not recommended for production)
+PROVIDER_PUBLIC = "Use at your own risk - rate limited"
+
+# ----------------------------------------------------------------
+# PART 4: BLOCKCHAIN EXPLORER API KEYS (For Contract Verification)
+# ----------------------------------------------------------------
+
+# Etherscan (For Ethereum, Sepolia, Base, Arbitrum)
+# Sign up: https://etherscan.io/register
+ETHERSCAN_API_KEY = "Required for contract verification"
+
+# Polygonscan (For Polygon)
+# Sign up: https://polygonscan.com/register
+POLYGONSCAN_API_KEY = "Required for Polygon verification"
+
+# Arbiscan (For Arbitrum)
+# Sign up: https://arbiscan.io/register
+ARBISCAN_API_KEY = "Required for Arbitrum verification"
+
+# Basescan (For Base)
+# Sign up: https://basescan.org/register
+BASESCAN_API_KEY = "Required for Base verification"
+
+# ----------------------------------------------------------------
+# PART 5: EXTERNAL SERVICE API KEYS
+# ----------------------------------------------------------------
+
+# Brickken API (For KYC/AML and fiat on/off ramp)
+# Sign up: https://brickken.com/
+# Required for: user onboarding, compliance
+BRICKKEN_API_KEY = "Required for full compliance features"
+
+# HATOR API (For cooperative banking integration)
+# Sign up: https://hator.com/
+# Required for: Caja Laboral integration
+HATOR_API_KEY = "Required for cooperative banking"
+
+# Token City API (For custodial wallets and distributions)
+# Sign up: https://tokencity.com/
+# Required for: non-crypto user onboarding
+TOKEN_CITY_API_KEY = "Required for custodial wallet features"
+
+# CoinMarketCap API (For gas reporter - optional)
+# Sign up: https://coinmarketcap.com/api/
+COINMARKETCAP_API_KEY = "Optional - for gas cost reporting"
+
+# ----------------------------------------------------------------
+# PART 6: HARDWARE REQUIREMENTS (For Deployment & Testing)
+# ----------------------------------------------------------------
+
+# Minimum RAM: 4GB (8GB recommended for test suite)
+MIN_RAM_GB = 4
+
+# Minimum Disk Space: 2GB (for dependencies and artifacts)
+MIN_DISK_SPACE_GB = 2
+
+# CPU: Any modern dual-core processor
+CPU = "2+ cores, 2.0GHz or faster"
+
+# Operating Systems:
+# - Windows 10/11 (WSL2 recommended for Hardhat)
+# - macOS 11 or newer
+# - Linux (Ubuntu 20.04+, Debian 11+, Fedora 36+)
+OS_SUPPORTED = "Windows, macOS, Linux"
+
+# ----------------------------------------------------------------
+# PART 7: BROWSER REQUIREMENTS (For Interface)
+# ----------------------------------------------------------------
+
+# Desktop Browsers (with MetaMask extension):
+# - Google Chrome (v90 or higher)
+# - Mozilla Firefox (v88 or higher)
+# - Brave (v1.30 or higher)
+# - Microsoft Edge (v90 or higher)
+BROWSER_DESKTOP = "Chrome, Firefox, Brave, Edge with MetaMask"
+
+# Mobile Browsers (with MetaMask mobile app):
+# - iOS Safari (v15+)
+# - Chrome for Android (v90+)
+BROWSER_MOBILE = "iOS Safari, Android Chrome with MetaMask app"
+
+# Required browser features:
+# - Web3 provider injection
+# - Local storage for wallet state
+# - WebSockets for real-time updates
+BROWSER_FEATURES = "Web3, LocalStorage, WebSockets"
+
+# ----------------------------------------------------------------
+# PART 8: NETWORK CONFIGURATIONS (For Deployments)
+# ----------------------------------------------------------------
+
+# Supported Networks with Chain IDs:
+NETWORK_ETHEREUM_MAINNET = "Chain ID: 1"
+NETWORK_SEPOLIA = "Chain ID: 11155111 (Testnet)"
+NETWORK_BASE = "Chain ID: 8453 (Recommended production L2)"
+NETWORK_BASE_SEPOLIA = "Chain ID: 84532 (Testnet)"
+NETWORK_ARBITRUM = "Chain ID: 42161 (Production L2)"
+NETWORK_ARBITRUM_GOERLI = "Chain ID: 421613 (Testnet)"
+NETWORK_POLYGON = "Chain ID: 137 (Production L2)"
+NETWORK_POLYGON_MUMBAI = "Chain ID: 80001 (Testnet)"
+NETWORK_LOCALHOST = "Chain ID: 1337 (Hardhat node)"
+
+# Required network features:
+# - EVM compatibility
+# - Support for ERC-20, ERC-1155
+# - Transaction fees in native token
+NETWORK_FEATURES = "EVM, ERC-20, ERC-1155"
+
+# ----------------------------------------------------------------
+# PART 9: EXTERNAL TOOLS (Optional but Recommended)
+# ----------------------------------------------------------------
+
+# Git (For version control)
+# Download: https://git-scm.com/
+GIT = "For cloning and managing the repository"
+
+# Slither (For static analysis)
+# Install: pip3 install slither-analyzer
+SLITHER = "Static analysis tool for Solidity"
+
+# Hardhat (Already in package.json - but ensure global install optional)
+# Install: npm install -g hardhat
+HARDHAT_GLOBAL = "Optional - for CLI access"
+
+# The Graph CLI (For subgraph deployment - Phase 2)
+# Install: npm install -g @graphprotocol/graph-cli
+GRAPH_CLI = "For optional subgraph indexing"
+
+# Chainlink CLI (For keeper registration - Phase 3)
+# Download: https://docs.chain.link/chainlink-nodes
+CHAINLINK_CLI = "For automated oracle operations"
+
+# ----------------------------------------------------------------
+# PART 10: ENVIRONMENT VARIABLES (To be set in .env file)
+# ----------------------------------------------------------------
+
+# All of these must be defined in your .env file:
+REQUIRED_ENV_VARS = [
+    "PRIVATE_KEY",
+    "DEPLOYER_ADDRESS",
+    "TREASURY_ADDRESS",
+    "VAULT_OPERATOR",
+    "CAJA_LABORAL",
+    "ALCHEMY_API_KEY",
+    "ETHERSCAN_API_KEY",
+    "BRICKKEN_API_KEY"
+]
+
+OPTIONAL_ENV_VARS = [
+    "POLYGONSCAN_API_KEY",
+    "ARBISCAN_API_KEY",
+    "BASESCAN_API_KEY",
+    "HATOR_API_KEY",
+    "TOKEN_CITY_API_KEY",
+    "COINMARKETCAP_API_KEY",
+    "COMPLIANCE_ORACLE",
+    "MULTISIG_REQUIRED_SIGNATURES",
+    "MULTISIG_SIGNERS"
+]
+
+# ----------------------------------------------------------------
+# PART 11: INSTALLATION CHECKLIST
+# ----------------------------------------------------------------
+
+# Before running the system, verify:
+INSTALLATION_CHECKLIST = """
+☐ Node.js v18+ installed (node --version)
+☐ npm v9+ installed (npm --version)
+☐ MetaMask installed in browser
+☐ Alchemy/Infura account created
+☐ API keys obtained and added to .env
+☐ Git repository cloned
+☐ npm install completed in root directory
+☐ Contract addresses deployed and updated in interface/app.js
+☐ Correct network selected in wallet
+☐ .env file created from .env.example
+"""
+
+# ----------------------------------------------------------------
+# PART 12: QUICK START COMMANDS
+# ----------------------------------------------------------------
+
+QUICK_START_COMMANDS = """
+# Clone the repository
+git clone https://github.com/pueblos-unidos/pueblos-unidos-2.git
+cd pueblos-unidos-2
+
+# Install dependencies
+npm install
+
+# Copy environment template
+cp .env.example .env
+# Edit .env with your API keys and addresses
+
+# Compile contracts
+npx hardhat compile
+
+# Run tests
+npx hardhat test
+
+# Start local node
+npx hardhat node
+
+# Deploy to local network (in another terminal)
+npx hardhat run scripts/deploy.js --network localhost
+
+# Update interface/app.js with deployed addresses
+# Then serve interface
+cd interface
+npx serve . -p 3000
+
+# Open browser to http://localhost:3000
+# Connect wallet
+# Complete setup wizard
+"""
+
+# ----------------------------------------------------------------
+# END OF REQUIREMENTS
+# ----------------------------------------------------------------

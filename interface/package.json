@@ -1,0 +1,12 @@
+{
+  "name": "pueblos-unidos-2-interface",
+  "version": "1.0.0",
+  "description": "Web interface for Pueblos Unidos 2",
+  "scripts": {
+    "start": "npx serve . -p 3000",
+    "dev": "npx serve . -p 3000"
+  },
+  "devDependencies": {
+    "serve": "^14.2.0"
+  }
+}

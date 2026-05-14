@@ -1,0 +1,433 @@
+// test/DEX.test.js
+// Pueblos Unidos 2 - CoopDEX Test Suite
+// Tests cooperative-owned DEX for GOLD/EUR conversion, swaps, liquidity, and price oracle
+
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("CoopDEX", function () {
+  let coopDEX;
+  let goldToken;
+  let brickkenAdapter;
+  let owner;
+  let user1;
+  let user2;
+  let liquidityProvider;
+  let oracle;
+
+  const ONE_GOLD = ethers.utils.parseEther("1");
+  const TEN_GOLD = ethers.utils.parseEther("10");
+  const HUNDRED_GOLD = ethers.utils.parseEther("100");
+  const ONE_EUR = ethers.utils.parseEther("1"); // In cents representation
+  const TEN_EUR = ethers.utils.parseEther("10");
+  const HUNDRED_EUR = ethers.utils.parseEther("100");
+
+  const INITIAL_GOLD_RESERVE = ethers.utils.parseEther("10000");
+  const INITIAL_EUR_RESERVE = ethers.utils.parseEther("10000");
+
+  beforeEach(async function () {
+    [owner, user1, user2, liquidityProvider, oracle] = await ethers.getSigners();
+
+    // Deploy GOLDToken
+    const GOLDToken = await ethers.getContractFactory("GOLDToken");
+    goldToken = await GOLDToken.deploy(owner.address);
+    await goldToken.deployed();
+
+    // Deploy Mock BrickkenAdapter (simplified for testing)
+    const MockBankingAdapter = await ethers.getContractFactory("MockBankingAdapter");
+    brickkenAdapter = await MockBankingAdapter.deploy();
+    await brickkenAdapter.deployed();
+
+    // Deploy CoopDEX
+    const CoopDEX = await ethers.getContractFactory("CoopDEX");
+    coopDEX = await CoopDEX.deploy(goldToken.address, brickkenAdapter.address);
+    await coopDEX.deployed();
+
+    // Grant roles
+    const LIQUIDITY_PROVIDER = await coopDEX.LIQUIDITY_PROVIDER();
+    await coopDEX.grantRole(LIQUIDITY_PROVIDER, liquidityProvider.address);
+
+    const ORACLE_ROLE = await coopDEX.ORACLE_ROLE();
+    await coopDEX.grantRole(ORACLE_ROLE, oracle.address);
+
+    // Mint GOLD tokens for liquidity provider
+    await goldToken.mint(liquidityProvider.address, INITIAL_GOLD_RESERVE, INITIAL_GOLD_RESERVE);
+    await goldToken.mint(user1.address, HUNDRED_GOLD, HUNDRED_GOLD);
+    await goldToken.mint(user2.address, HUNDRED_GOLD, HUNDRED_GOLD);
+
+    // Approve GOLD spending
+    await goldToken.connect(liquidityProvider).approve(coopDEX.address, INITIAL_GOLD_RESERVE);
+    await goldToken.connect(user1).approve(coopDEX.address, HUNDRED_GOLD);
+    await goldToken.connect(user2).approve(coopDEX.address, HUNDRED_GOLD);
+
+    // Add initial liquidity
+    await coopDEX.connect(liquidityProvider).addLiquidity(INITIAL_GOLD_RESERVE, INITIAL_EUR_RESERVE);
+  });
+
+  describe("Deployment", function () {
+    it("should set the correct gold token address", async function () {
+      expect(await coopDEX.goldToken()).to.equal(goldToken.address);
+    });
+
+    it("should set the correct banking adapter address", async function () {
+      expect(await coopDEX.bankingAdapter()).to.equal(brickkenAdapter.address);
+    });
+
+    it("should have initial reserves", async function () {
+      const [gold, euro] = await coopDEX.getReserves();
+      expect(gold).to.equal(INITIAL_GOLD_RESERVE);
+      expect(euro).to.equal(INITIAL_EUR_RESERVE);
+    });
+
+    it("should have initial liquidity shares", async function () {
+      const shares = await coopDEX.liquidityShares(liquidityProvider.address);
+      expect(shares).to.be.gt(0);
+      expect(await coopDEX.totalShares()).to.equal(shares);
+    });
+  });
+
+  describe("Liquidity Management", function () {
+    it("should allow adding liquidity", async function () {
+      const goldAmount = TEN_GOLD;
+      const euroAmount = TEN_EUR;
+
+      const sharesBefore = await coopDEX.liquidityShares(user1.address);
+      const totalSharesBefore = await coopDEX.totalShares();
+
+      // Fund user1 with GOLD and EUR (via mock adapter)
+      await goldToken.mint(user1.address, goldAmount, goldAmount);
+      await goldToken.connect(user1).approve(coopDEX.address, goldAmount);
+
+      // Grant liquidity provider role
+      const LIQUIDITY_PROVIDER = await coopDEX.LIQUIDITY_PROVIDER();
+      await coopDEX.grantRole(LIQUIDITY_PROVIDER, user1.address);
+
+      const tx = await coopDEX.connect(user1).addLiquidity(goldAmount, euroAmount);
+      const receipt = await tx.wait();
+
+      const sharesAfter = await coopDEX.liquidityShares(user1.address);
+      const totalSharesAfter = await coopDEX.totalShares();
+
+      expect(sharesAfter).to.be.gt(sharesBefore);
+      expect(totalSharesAfter).to.be.gt(totalSharesBefore);
+    });
+
+    it("should allow removing liquidity", async function () {
+      const shares = await coopDEX.liquidityShares(liquidityProvider.address);
+      const [goldBefore, euroBefore] = await coopDEX.getReserves();
+
+      const tx = await coopDEX.connect(liquidityProvider).removeLiquidity(shares, 0, 0);
+      const receipt = await tx.wait();
+
+      const sharesAfter = await coopDEX.liquidityShares(liquidityProvider.address);
+      const [goldAfter, euroAfter] = await coopDEX.getReserves();
+
+      expect(sharesAfter).to.equal(0);
+      expect(goldAfter).to.be.lt(goldBefore);
+      expect(euroAfter).to.be.lt(euroBefore);
+    });
+
+    it("should calculate provider share percentage correctly", async function () {
+      const providerShare = await coopDEX.getProviderShare(liquidityProvider.address);
+      expect(providerShare).to.equal(10000); // 100% of pool initially
+    });
+
+    it("should get liquidity value for provider", async function () {
+      const [shares, goldValue, euroValue] = await coopDEX.getLiquidity(liquidityProvider.address);
+      expect(shares).to.be.gt(0);
+      expect(goldValue).to.be.gt(0);
+      expect(euroValue).to.be.gt(0);
+    });
+  });
+
+  describe("Swaps - GOLD to EUR", function () {
+    it("should swap GOLD for EUR", async function () {
+      const goldAmount = ONE_GOLD;
+      const minEuroOut = 0;
+
+      // Mock KYC verification
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+
+      const euroBalanceBefore = await brickkenAdapter.getMockEuroBalance(user1.address);
+      const goldBalanceBefore = await goldToken.balanceOf(user1.address);
+
+      const tx = await coopDEX.connect(user1).swapGoldForEuro(goldAmount, minEuroOut);
+      const receipt = await tx.wait();
+
+      const event = receipt.events.find(e => e.event === "Swap");
+      expect(event).to.not.be.undefined;
+      expect(event.args.goldToEuro).to.be.true;
+      expect(event.args.inputAmount).to.equal(goldAmount);
+
+      const goldBalanceAfter = await goldToken.balanceOf(user1.address);
+      expect(goldBalanceAfter).to.equal(goldBalanceBefore.sub(goldAmount));
+    });
+
+    it("should apply fee correctly", async function () {
+      const goldAmount = ONE_GOLD;
+      const feeBps = await coopDEX.feeBps();
+      const expectedFee = goldAmount.mul(feeBps).div(10000);
+
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+
+      const tx = await coopDEX.connect(user1).swapGoldForEuro(goldAmount, 0);
+      const receipt = await tx.wait();
+
+      const event = receipt.events.find(e => e.event === "Swap");
+      expect(event.args.fee).to.equal(expectedFee);
+    });
+
+    it("should enforce minimum swap amount", async function () {
+      const minSwap = await coopDEX.minSwapAmount();
+      const smallAmount = minSwap.sub(1);
+
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+
+      await expect(
+        coopDEX.connect(user1).swapGoldForEuro(smallAmount, 0)
+      ).to.be.revertedWith("CoopDEX: Amount below minimum");
+    });
+
+    it("should enforce maximum swap amount", async function () {
+      const maxSwap = await coopDEX.maxSwapAmount();
+      const largeAmount = maxSwap.add(ONE_GOLD);
+
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+
+      await expect(
+        coopDEX.connect(user1).swapGoldForEuro(largeAmount, 0)
+      ).to.be.revertedWith("CoopDEX: Amount exceeds maximum");
+    });
+
+    it("should enforce slippage protection", async function () {
+      const goldAmount = TEN_GOLD;
+      const minEuroOut = ethers.utils.parseEther("100000"); // Unrealistically high
+
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+
+      await expect(
+        coopDEX.connect(user1).swapGoldForEuro(goldAmount, minEuroOut)
+      ).to.be.revertedWith("CoopDEX: Slippage too high");
+    });
+
+    it("should require KYC verification", async function () {
+      await brickkenAdapter.setKYCVerified(user1.address, false);
+
+      await expect(
+        coopDEX.connect(user1).swapGoldForEuro(ONE_GOLD, 0)
+      ).to.be.revertedWith("CoopDEX: KYC required");
+    });
+  });
+
+  describe("Swaps - EUR to GOLD", function () {
+    it("should swap EUR for GOLD", async function () {
+      const euroAmount = ONE_EUR;
+      const minGoldOut = 0;
+
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+
+      const goldBalanceBefore = await goldToken.balanceOf(user1.address);
+      const euroBalanceBefore = await brickkenAdapter.getMockEuroBalance(user1.address);
+
+      const tx = await coopDEX.connect(user1).swapEuroForGold(euroAmount, minGoldOut);
+      const receipt = await tx.wait();
+
+      const event = receipt.events.find(e => e.event === "Swap");
+      expect(event).to.not.be.undefined;
+      expect(event.args.goldToEuro).to.be.false;
+
+      const goldBalanceAfter = await goldToken.balanceOf(user1.address);
+      expect(goldBalanceAfter).to.be.gt(goldBalanceBefore);
+    });
+
+    it("should apply fee correctly", async function () {
+      const euroAmount = ONE_EUR;
+      const feeBps = await coopDEX.feeBps();
+      const expectedFee = euroAmount.mul(feeBps).div(10000);
+
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+
+      const tx = await coopDEX.connect(user1).swapEuroForGold(euroAmount, 0);
+      const receipt = await tx.wait();
+
+      const event = receipt.events.find(e => e.event === "Swap");
+      expect(event.args.fee).to.equal(expectedFee);
+    });
+  });
+
+  describe("Estimate Swap", function () {
+    it("should estimate GOLD to EUR swap", async function () {
+      const [outputAmount, fee, exchangeRate] = await coopDEX.estimateSwap(true, ONE_GOLD);
+      
+      expect(outputAmount).to.be.gt(0);
+      expect(fee).to.be.gt(0);
+      expect(exchangeRate).to.be.gt(0);
+    });
+
+    it("should estimate EUR to GOLD swap", async function () {
+      const [outputAmount, fee, exchangeRate] = await coopDEX.estimateSwap(false, ONE_EUR);
+      
+      expect(outputAmount).to.be.gt(0);
+      expect(fee).to.be.gt(0);
+      expect(exchangeRate).to.be.gt(0);
+    });
+
+    it("should return zero when reserves are empty", async function () {
+      // Create new DEX with no liquidity
+      const CoopDEX = await ethers.getContractFactory("CoopDEX");
+      const emptyDEX = await CoopDEX.deploy(goldToken.address, brickkenAdapter.address);
+      await emptyDEX.deployed();
+
+      const [outputAmount, fee, exchangeRate] = await emptyDEX.estimateSwap(true, ONE_GOLD);
+      expect(outputAmount).to.equal(0);
+      expect(fee).to.equal(0);
+      expect(exchangeRate).to.equal(0);
+    });
+  });
+
+  describe("Price Oracle", function () {
+    it("should update price via oracle", async function () {
+      const newPrice = ethers.utils.parseEther("2");
+      await coopDEX.connect(oracle).updatePrice(newPrice);
+      
+      const goldPrice = await coopDEX.getGoldPrice();
+      expect(goldPrice).to.equal(newPrice);
+    });
+
+    it("should fall back to pool price when oracle price is stale", async function () {
+      // Set oracle price
+      await coopDEX.connect(oracle).updatePrice(ethers.utils.parseEther("2"));
+      
+      // Fast forward time beyond threshold
+      const PRICE_UPDATE_THRESHOLD = await coopDEX.PRICE_UPDATE_THRESHOLD();
+      await ethers.provider.send("evm_increaseTime", [PRICE_UPDATE_THRESHOLD + 3600]);
+      await ethers.provider.send("evm_mine");
+      
+      const goldPrice = await coopDEX.getGoldPrice();
+      // Should fall back to pool price (1:1 ratio)
+      expect(goldPrice).to.equal(ethers.utils.parseEther("1"));
+    });
+
+    it("should return exchange rate with fees", async function () {
+      const rateToEuro = await coopDEX.getExchangeRate(true);
+      expect(rateToEuro).to.be.gt(0);
+      
+      const rateToGold = await coopDEX.getExchangeRate(false);
+      expect(rateToGold).to.be.gt(0);
+    });
+  });
+
+  describe("Volume Tracking", function () {
+    it("should track daily volume", async function () {
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+      await coopDEX.connect(user1).swapGoldForEuro(ONE_GOLD, 0);
+      
+      const today = Math.floor(Date.now() / 1000 / 86400);
+      const [volumeGold, volumeEuro] = await coopDEX.getDailyVolume(today);
+      
+      expect(volumeGold).to.be.gt(0);
+    });
+
+    it("should track total volume", async function () {
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+      await coopDEX.connect(user1).swapGoldForEuro(ONE_GOLD, 0);
+      
+      const [totalGold, totalEuro] = await coopDEX.getTotalVolume();
+      expect(totalGold).to.be.gt(0);
+      expect(totalEuro).to.be.gt(0);
+    });
+  });
+
+  describe("Admin Functions", function () {
+    it("should allow admin to update fee", async function () {
+      const newFee = 100; // 1%
+      await coopDEX.setFeeBps(newFee);
+      expect(await coopDEX.feeBps()).to.equal(newFee);
+    });
+
+    it("should not allow fee above max", async function () {
+      const maxFee = await coopDEX.MAX_FEE_BPS();
+      await expect(
+        coopDEX.setFeeBps(maxFee + 1)
+      ).to.be.revertedWith("CoopDEX: Fee out of range");
+    });
+
+    it("should allow admin to update max swap amount", async function () {
+      const newMax = ethers.utils.parseEther("200000");
+      await coopDEX.setMaxSwapAmount(newMax);
+      expect(await coopDEX.maxSwapAmount()).to.equal(newMax);
+    });
+
+    it("should allow admin to update min swap amount", async function () {
+      const newMin = ethers.utils.parseEther("2");
+      await coopDEX.setMinSwapAmount(newMin);
+      expect(await coopDEX.minSwapAmount()).to.equal(newMin);
+    });
+
+    it("should allow admin to update banking adapter", async function () {
+      const newAdapter = brickkenAdapter.address;
+      await coopDEX.setBankingAdapter(newAdapter);
+      expect(await coopDEX.bankingAdapter()).to.equal(newAdapter);
+    });
+  });
+
+  describe("Pause Functionality", function () {
+    it("should allow admin to pause", async function () {
+      await coopDEX.pause();
+      expect(await coopDEX.paused()).to.be.true;
+    });
+
+    it("should allow admin to unpause", async function () {
+      await coopDEX.pause();
+      await coopDEX.unpause();
+      expect(await coopDEX.paused()).to.be.false;
+    });
+
+    it("should prevent swaps when paused", async function () {
+      await coopDEX.pause();
+      await brickkenAdapter.setKYCVerified(user1.address, true);
+      
+      await expect(
+        coopDEX.connect(user1).swapGoldForEuro(ONE_GOLD, 0)
+      ).to.be.reverted;
+    });
+
+    it("should prevent liquidity addition when paused", async function () {
+      await coopDEX.pause();
+      
+      await expect(
+        coopDEX.connect(liquidityProvider).addLiquidity(ONE_GOLD, ONE_EUR)
+      ).to.be.reverted;
+    });
+  });
+
+  describe("Pool Statistics", function () {
+    it("should return pool stats", async function () {
+      const [gold, euro, shares, fee, price] = await coopDEX.getPoolStats();
+      
+      expect(gold).to.equal(INITIAL_GOLD_RESERVE);
+      expect(euro).to.equal(INITIAL_EUR_RESERVE);
+      expect(shares).to.equal(await coopDEX.totalShares());
+      expect(fee).to.equal(await coopDEX.feeBps());
+      expect(price).to.equal(await coopDEX.getGoldPrice());
+    });
+  });
+});
+
+// Mock Banking Adapter for testing
+const { ethers } = require("hardhat");
+
+contract("MockBankingAdapter", async () => {
+  const MockBankingAdapter = await ethers.getContractFactory("MockBankingAdapter");
+  const mockAdapter = await MockBankingAdapter.deploy();
+  await mockAdapter.deployed();
+
+  // Helper functions for tests
+  async function setKYCVerified(address user, bool verified) {
+    await mockAdapter.setKYCVerified(user, verified);
+  }
+
+  async function getMockEuroBalance(address user) {
+    return await mockAdapter.euroBalances(user);
+  }
+});
